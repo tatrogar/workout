@@ -28,6 +28,7 @@ Rules:
 - A warm-up with several parts is a circuit with 1 round, or an "other:" line with the details in a note.
 - Use one weight unit (lb or kg) for the whole plan.
 - For a whole week (or any several days), send them in one reply: one code block per day, each starting with its own \"# Title\" (e.g. \"# Mon · Legs\"). I paste the whole reply at once and the app saves each day separately.
+- I sometimes train twice a day. For a day with two sessions, write two workouts and put AM or PM right after the weekday: \"# Mon AM · Upper\" and \"# Mon PM · Easy run\" (each in its own code block). Days with one session need no AM/PM. Balance the two sessions so they don't hit the same muscles hard back to back.
 - When I've shared my workout log, reuse exact exercise names from my history so my progress graphs line up.
 
 Example:

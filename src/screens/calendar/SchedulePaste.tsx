@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button, Card } from "../../components/ui";
-import { addDays, placePlans, weekdayIndex, type Scheduled } from "../../calendar/schedule";
+import { addDays, placePlans, takenBy, weekdayIndex, type Scheduled, type Slot } from "../../calendar/schedule";
 import { looksLikePlan, parsePlan, splitPlans, type ParseError } from "../../plan/parse";
 import { useData } from "../../store/data";
 import { useSettings } from "../../store/settings";
@@ -14,7 +14,7 @@ export function fmtDate(iso: string): string {
   return `${DAY[weekdayIndex(iso)]} ${month} ${d}`;
 }
 
-type Placed = { title: string; planText: string; date: string };
+type Placed = { title: string; planText: string; date: string; slot?: Slot };
 
 /** Paste box → check with the normal parser → preview of dates → confirm. */
 export function SchedulePaste({ start, initialText = "", onDone, onCancel }: { start: string; initialText?: string; onDone(dates: string[]): void; onCancel?(): void }) {
@@ -39,14 +39,24 @@ export function SchedulePaste({ start, initialText = "", onDone, onCancel }: { s
     addKnownNames(results.flatMap((x) => (x.r.ok ? planNames(x.r.plan) : [])));
   };
 
-  const taken = (date: string) => scheduled.filter((s) => s.date === date);
-  const conflictDates = placed ? [...new Set(placed.map((p) => p.date).filter((d) => taken(d).length > 0))] : [];
-  const ready = conflictDates.every((d) => choice[d]);
+  // A clash is per date and slot: an AM and a PM on the same day don't clash.
+  const conflicts = (() => {
+    if (!placed) return [];
+    const seen = new Map<string, { key: string; date: string; slot?: Slot; clashes: Scheduled[] }>();
+    for (const p of placed) {
+      const key = `${p.date}|${p.slot ?? ""}`;
+      if (seen.has(key)) continue;
+      const clashes = takenBy(scheduled, p.date, p.slot);
+      if (clashes.length) seen.set(key, { key, date: p.date, slot: p.slot, clashes });
+    }
+    return [...seen.values()];
+  })();
+  const ready = conflicts.every((c) => choice[c.key]);
 
   const save = () => {
     if (!placed) return;
-    const items: Scheduled[] = placed.map((p) => ({ id: newId(), date: p.date, title: p.title, planText: p.planText }));
-    schedule(items, conflictDates.filter((d) => choice[d] === "replace"));
+    const items: Scheduled[] = placed.map((p) => ({ id: newId(), date: p.date, title: p.title, planText: p.planText, ...(p.slot ? { slot: p.slot } : {}) }));
+    schedule(items, conflicts.filter((c) => choice[c.key] === "replace").flatMap((c) => c.clashes.map((x) => x.id)));
     onDone([...new Set(placed.map((p) => p.date))]);
   };
 
@@ -93,15 +103,18 @@ export function SchedulePaste({ start, initialText = "", onDone, onCancel }: { s
               </li>
             ))}
           </ul>
-          {conflictDates.map((d) => (
-            <div key={d} className="mb-3 rounded-lg border border-amber-700 p-3" role="radiogroup" aria-label={`${fmtDate(d)} already has a workout`}>
-              <p className="mb-2 text-sm">{fmtDate(d)} already has {taken(d).map((s) => `"${s.title}"`).join(" and ")}.</p>
+          {conflicts.map((c) => {
+            const when = `${fmtDate(c.date)}${c.slot ? ` ${c.slot.toUpperCase()}` : ""}`;
+            return (
+            <div key={c.key} className="mb-3 rounded-lg border border-amber-700 p-3" role="radiogroup" aria-label={`${when} already has a workout`}>
+              <p className="mb-2 text-sm">{when} already has {c.clashes.map((s) => `"${s.title}"`).join(" and ")}.</p>
               <div className="grid grid-cols-2 gap-2">
-                <Button variant={choice[d] === "replace" ? "primary" : "secondary"} role="radio" aria-checked={choice[d] === "replace"} onClick={() => setChoice({ ...choice, [d]: "replace" })}>Replace it</Button>
-                <Button variant={choice[d] === "add" ? "primary" : "secondary"} role="radio" aria-checked={choice[d] === "add"} onClick={() => setChoice({ ...choice, [d]: "add" })}>Add a second</Button>
+                <Button variant={choice[c.key] === "replace" ? "primary" : "secondary"} role="radio" aria-checked={choice[c.key] === "replace"} onClick={() => setChoice({ ...choice, [c.key]: "replace" })}>Replace it</Button>
+                <Button variant={choice[c.key] === "add" ? "primary" : "secondary"} role="radio" aria-checked={choice[c.key] === "add"} onClick={() => setChoice({ ...choice, [c.key]: "add" })}>Add a second</Button>
               </div>
             </div>
-          ))}
+            );
+          })}
           <div className="grid grid-cols-2 gap-2">
             <Button onClick={() => { setPlaced(null); onCancel?.(); }}>Cancel</Button>
             <Button variant="primary" disabled={!ready} onClick={save}>{ready ? "Save to calendar" : "Choose above first"}</Button>

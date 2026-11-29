@@ -1,5 +1,6 @@
+export type Slot = "am" | "pm";
 /** A workout plan on the calendar. date null = unscheduled (e.g. moved over from the old Up next list). */
-export type Scheduled = { id: string; date: string | null; title: string; planText: string; workoutId?: string };
+export type Scheduled = { id: string; date: string | null; title: string; planText: string; workoutId?: string; slot?: Slot };
 export type DayStatus = "done" | "missed" | "planned";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -52,9 +53,29 @@ export function weekdayOf(title: string): number | null {
   return m ? ORDER.indexOf(m[1].slice(0, 3).toLowerCase()) : null;
 }
 
-/** Calendar label: drop a leading weekday ("Mon · Upper" → "Upper") and shorten long names. */
+const SLOT = /^(am|pm)\b/i;
+
+/** "Mon AM · Upper", "PM - Run" → "am" / "pm". The AM/PM must come first, or right after the weekday. */
+export function slotOf(title: string): Slot | null {
+  const rest = title.trim().replace(WEEKDAY, "").trimStart();
+  const m = rest.match(SLOT);
+  return m ? (m[1].toLowerCase() as Slot) : null;
+}
+
+/** AM first, then sessions without a slot, then PM. Stable otherwise. */
+export function sortBySlot<T extends { slot?: Slot }>(xs: T[]): T[] {
+  const rank = (s?: Slot) => (s === "am" ? 0 : s === "pm" ? 2 : 1);
+  return [...xs].sort((a, b) => rank(a.slot) - rank(b.slot));
+}
+
+/** Entries on `date` that a new workout in `slot` would clash with: same slot, or either one has no slot. */
+export function takenBy(scheduled: Scheduled[], date: string, slot: Slot | undefined): Scheduled[] {
+  return scheduled.filter((x) => x.date === date && (!slot || !x.slot || x.slot === slot));
+}
+
+/** Calendar label: drop a leading weekday and AM/PM ("Mon AM · Upper" → "Upper") and shorten long names. */
 export function shortTitle(title: string, max = 14): string {
-  const stripped = title.trim().replace(WEEKDAY, "").replace(/^\s*[·\-–—:|,]?\s*/, "").trim();
+  const stripped = title.trim().replace(WEEKDAY, "").replace(/^\s*(am|pm)\b/i, "").replace(/^\s*[·\-–—:|,]?\s*/, "").trim();
   const t = stripped || title.trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
@@ -63,14 +84,20 @@ export function shortTitle(title: string, max = 14): string {
  * Where pasted workouts go. One workout: the tapped date. Several, all titled with weekdays: each on the
  * first matching weekday on or after the tapped date. Otherwise: consecutive days from the tapped date.
  */
-export function placePlans<T extends { title: string }>(plans: T[], tapped: string): (T & { date: string })[] {
-  if (plans.length === 1) return [{ ...plans[0], date: tapped }];
+export function placePlans<T extends { title: string }>(plans: T[], tapped: string): (T & { date: string; slot?: Slot })[] {
+  const withSlot = (p: T, date: string) => { const s = slotOf(p.title); return s ? { ...p, date, slot: s } : { ...p, date }; };
+  if (plans.length === 1) return [withSlot(plans[0], tapped)];
   const days = plans.map((p) => weekdayOf(p.title));
   if (days.every((d) => d !== null)) {
     const start = weekdayIndex(tapped);
-    return plans.map((p, i) => ({ ...p, date: addDays(tapped, (days[i]! - start + 7) % 7) }));
+    return plans.map((p, i) => withSlot(p, addDays(tapped, (days[i]! - start + 7) % 7)));
   }
-  return plans.map((p, i) => ({ ...p, date: addDays(tapped, i) }));
+  // Consecutive days, except a PM straight after an AM shares that day.
+  let day = 0;
+  return plans.map((p, i) => {
+    if (i > 0 && !(slotOf(plans[i - 1].title) === "am" && slotOf(p.title) === "pm")) day++;
+    return withSlot(p, addDays(tapped, day));
+  });
 }
 
 export function dayStatus(s: Scheduled, workouts: { id: string; finishedAt?: string }[], today: string): DayStatus {

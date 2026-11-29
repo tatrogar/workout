@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "../../components/ui";
-import { dayStatus, todayIso, type Scheduled } from "../../calendar/schedule";
+import { dayStatus, sortBySlot, todayIso, type Scheduled } from "../../calendar/schedule";
 import { parsePlan, type ParseError } from "../../plan/parse";
 import { useData } from "../../store/data";
 import { useSettings } from "../../store/settings";
@@ -15,7 +15,7 @@ const STATUS_CLASS: Record<string, string> = { done: "text-emerald-400", missed:
 /** Everything on one date: what was done, what's scheduled, and a paste box to add more. */
 export function DaySheet({ date, onClose, initialText }: { date: string; onClose(): void; initialText?: string }) {
   const { scheduled, workouts } = useData();
-  const items = scheduled.filter((s) => s.date === date);
+  const items = sortBySlot(scheduled.filter((s) => s.date === date));
   const logs = workouts.filter((w) => w.finishedAt && localDate(new Date(w.startedAt)) === date);
   const [adding, setAdding] = useState(items.length === 0 || !!initialText);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -65,7 +65,7 @@ function ItemCard({ item, open, onToggle }: { item: Scheduled; open: boolean; on
   return (
     <div className="rounded-xl border border-[var(--line)] bg-[var(--surface)]" data-testid="scheduled-item">
       <button className="flex min-h-touch w-full items-center justify-between px-4 py-3 text-left" aria-expanded={open} onClick={onToggle} aria-label={`Open ${item.title}`}>
-        <span className="font-semibold">{item.title}</span>
+        <span className="font-semibold">{item.slot && <span className="mr-2 rounded bg-slate-700 px-1.5 py-0.5 text-xs">{item.slot.toUpperCase()}</span>}{item.title}</span>
         <span className={`text-sm ${STATUS_CLASS[status]}`}>{STATUS[status]}</span>
       </button>
       {open && (

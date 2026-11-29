@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import type { Template, Workout } from "../workout/types";
 import { finish, reopen } from "../workout/session";
 import { parseYouTube, type Video } from "../videos/youtube";
-import type { Scheduled } from "../calendar/schedule";
+import { slotOf, type Scheduled } from "../calendar/schedule";
 import { newId } from "../workout/session";
 
 export type KV = { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void };
@@ -13,8 +13,8 @@ export type UpNext = { id: string; title: string; planText: string };
 export type DataState = {
   /** Calendar entries. */
   scheduled: Scheduled[];
-  /** Add entries; any existing entries on `replaceDates` are removed first. */
-  schedule(items: Scheduled[], replaceDates: string[]): void;
+  /** Add entries; the existing entries with ids in `replaceIds` are removed first. */
+  schedule(items: Scheduled[], replaceIds: string[]): void;
   moveScheduled(id: string, date: string): void;
   /** Returns the new entry's id. */
   copyScheduled(id: string, date: string): string | null;
@@ -87,19 +87,24 @@ export function createDataStore(kv: KV): UseBoundStore<StoreApi<DataState>> {
       (set, get) => ({
         workouts: [],
         scheduled: [],
-        schedule: (items, replaceDates) => {
-          const drop = new Set(replaceDates);
-          set({ scheduled: [...get().scheduled.filter((x) => !(x.date && drop.has(x.date))), ...items] });
+        schedule: (items, replaceIds) => {
+          const drop = new Set(replaceIds);
+          set({ scheduled: [...get().scheduled.filter((x) => !drop.has(x.id)), ...items] });
         },
         moveScheduled: (id, date) => set({ scheduled: get().scheduled.map((x) => (x.id === id ? { ...x, date } : x)) }),
         copyScheduled: (id, date) => {
           const src = get().scheduled.find((x) => x.id === id);
           if (!src) return null;
-          const copy: Scheduled = { id: newId(), date, title: src.title, planText: src.planText };
+          const copy: Scheduled = { id: newId(), date, title: src.title, planText: src.planText, ...(src.slot ? { slot: src.slot } : {}) };
           set({ scheduled: [...get().scheduled, copy] });
           return copy.id;
         },
-        editScheduled: (id, planText, title) => set({ scheduled: get().scheduled.map((x) => (x.id === id ? { ...x, planText, title } : x)) }),
+        editScheduled: (id, planText, title) => set({ scheduled: get().scheduled.map((x) => {
+          if (x.id !== id) return x;
+          const { slot: _old, ...rest } = x;
+          const slot = slotOf(title);
+          return slot ? { ...rest, planText, title, slot } : { ...rest, planText, title };
+        }) }),
         deleteScheduled: (id) => set({ scheduled: get().scheduled.filter((x) => x.id !== id) }),
         mergeScheduled: (items) => {
           const have = new Set(get().scheduled.map((x) => x.id));

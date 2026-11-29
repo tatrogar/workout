@@ -109,7 +109,7 @@ describe("the schedule in the store", () => {
   it("adds, replaces a date, moves, copies, edits and deletes", () => {
     const s = createDataStore(memory());
     s.getState().schedule([item("a", "2026-11-30"), item("b", "2026-12-01")], []);
-    s.getState().schedule([item("c", "2026-11-30"), item("d", "2026-12-01")], ["2026-12-01"]);
+    s.getState().schedule([item("c", "2026-11-30"), item("d", "2026-12-01")], ["b"]); // replace b, which was on Dec 1
     expect(s.getState().scheduled.map((x) => `${x.id}@${x.date}`)).toEqual(["a@2026-11-30", "c@2026-11-30", "d@2026-12-01"]);
     s.getState().moveScheduled("a", "2026-12-05");
     const copyId = s.getState().copyScheduled("c", "2026-12-06");
@@ -179,5 +179,55 @@ describe("week start setting", () => {
   it("weekday titles still go on the next matching day, whatever the week start", () => {
     // unaffected by the setting: placement is 'on or after the tapped date'
     expect(placePlans(plans(SAMPLE), "2026-11-29").map((p) => p.date)).toEqual(["2026-11-30", "2026-12-01", "2026-12-02"]);
+  });
+});
+
+import { slotOf, sortBySlot, takenBy } from "../src/calendar/schedule";
+
+describe("two sessions a day (AM/PM)", () => {
+  it.each([
+    ["Mon AM · Upper", "am"], ["Mon PM - Run", "pm"], ["AM · Legs", "am"], ["pm: bike", "pm"],
+    ["Monday AM Upper", "am"], ["Tue · Intervals", null], ["Amrap finisher", null], ["Mon · PM stretch", null],
+  ])("%s → %s", (t, s) => expect(slotOf(t)).toBe(s));
+
+  it("short titles drop weekday and slot", () => {
+    expect(shortTitle("Mon AM · Upper")).toBe("Upper");
+    expect(shortTitle("PM - Easy run")).toBe("Easy run");
+  });
+
+  it("an AM and a PM with the same weekday go on the same day, AM first", () => {
+    const p = plans("# Mon AM · Upper\n## A\nother: 5 min\n# Mon PM · Run\n## B\ncardio: 20 min\n# Tue AM · Legs\n## C\nother: 5 min");
+    expect(placePlans(p, "2026-11-30").map((x) => [x.date, x.slot])).toEqual([["2026-11-30", "am"], ["2026-11-30", "pm"], ["2026-12-01", "am"]]);
+  });
+
+  it("without weekdays, a PM after an AM shares its day", () => {
+    const p = plans("# AM · Upper\n## A\nother: 5 min\n# PM · Run\n## B\nother: 5 min\n# AM · Legs\n## C\nother: 5 min\n# Core\n## D\nother: 5 min\n# PM · Bike\n## E\nother: 5 min");
+    expect(placePlans(p, "2026-11-30").map((x) => [x.date, x.slot ?? null])).toEqual([
+      ["2026-11-30", "am"], ["2026-11-30", "pm"], ["2026-12-01", "am"], ["2026-12-02", null], ["2026-12-03", "pm"],
+    ]);
+  });
+
+  it("a day is only 'taken' by a workout in the same slot, or one with no slot", () => {
+    const am = { id: "a", date: "2026-11-30", title: "AM", planText: "", slot: "am" as const };
+    const none = { id: "n", date: "2026-11-30", title: "x", planText: "" };
+    expect(takenBy([am], "2026-11-30", "pm")).toEqual([]);
+    expect(takenBy([am], "2026-11-30", "am")).toEqual([am]);
+    expect(takenBy([am], "2026-11-30", undefined)).toEqual([am]);
+    expect(takenBy([none], "2026-11-30", "pm")).toEqual([none]);
+  });
+
+  it("sorts AM, then unslotted, then PM", () => {
+    const xs = [{ slot: "pm" as const, title: "p" }, { title: "n" }, { slot: "am" as const, title: "a" }];
+    expect(sortBySlot(xs).map((x) => x.title)).toEqual(["a", "n", "p"]);
+  });
+
+  it("the sample still works exactly as before", () => {
+    expect(placePlans(plans(SAMPLE), "2026-11-30").map((p) => [p.date, p.slot ?? null])).toEqual([["2026-11-30", null], ["2026-12-01", null], ["2026-12-02", null]]);
+  });
+
+  it("instructions explain AM/PM", async () => {
+    const { CLAUDE_INSTRUCTIONS } = await import("../src/plan/instructions");
+    expect(CLAUDE_INSTRUCTIONS).toContain("# Mon AM · Upper");
+    expect(CLAUDE_INSTRUCTIONS).toContain("# Mon PM");
   });
 });

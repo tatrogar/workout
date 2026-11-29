@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Title } from "../../components/ui";
-import { addDays, dayStatus, loggedDates, monthGrid, shortTitle, startOfWeek, todayIso } from "../../calendar/schedule";
+import { addDays, dayStatus, loggedDates, monthGrid, shortTitle, sortBySlot, startOfWeek, todayIso } from "../../calendar/schedule";
 import { useSettings } from "../../store/settings";
 import { useData } from "../../store/data";
 import { DaySheet } from "./DaySheet";
@@ -30,7 +30,7 @@ export function Calendar() {
   useEffect(() => { const t = takePending(); if (t) setOpen({ date: today, text: t }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const logged = loggedDates(workouts);
-  const on = (d: string) => scheduled.filter((s) => s.date === d);
+  const on = (d: string) => sortBySlot(scheduled.filter((s) => s.date === d));
   const unscheduled = scheduled.filter((s) => s.date === null);
   const [y, m] = anchor.split("-").map(Number);
   const grid = monthGrid(y, m - 1, weekStartsOn);
@@ -67,7 +67,7 @@ export function Calendar() {
               const inMonth = Number(d.slice(5, 7)) === m;
               return (
                 <button key={d} onClick={() => setOpen({ date: d })} aria-label={`${fmtDate(d)}${items.length ? `: ${items.map((s) => s.title).join(", ")}` : ""}${logged.has(d) ? ", done" : ""}`}
-                  className={`flex min-h-[4.25rem] flex-col items-stretch overflow-hidden rounded-lg p-1 text-left ${inMonth ? "bg-[var(--surface)]" : "bg-slate-800/50 opacity-60"} ${d === today ? "ring-2 ring-sky-500" : ""}`}>
+                  className={`flex min-h-[4.25rem] flex-col items-stretch overflow-hidden rounded-lg p-1 text-left ${inMonth ? "bg-[var(--surface)]" : "bg-slate-800 opacity-50"} ${d === today ? "ring-2 ring-sky-500" : ""}`}>
                   <span className="flex items-center justify-between text-xs">
                     <span className={d === today ? "font-bold text-sky-300" : ""}>{Number(d.slice(8))}</span>
                     {logged.has(d) && <span className="text-emerald-400" aria-hidden>✓</span>}
@@ -76,7 +76,7 @@ export function Calendar() {
                     const st = dayStatus(s, workouts, today);
                     return (
                       <span key={s.id} className={`truncate rounded px-0.5 text-[10px] leading-tight ${st === "done" ? "bg-emerald-900/70" : st === "missed" ? "bg-rose-900/60 line-through" : "bg-sky-900/70"}`}>
-                        {shortTitle(s.title, 9)}
+                        {s.slot ? `${s.slot === "am" ? "A" : "P"} ` : ""}{shortTitle(s.title, s.slot ? 7 : 9)}
                       </span>
                     );
                   })}

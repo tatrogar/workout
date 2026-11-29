@@ -50,7 +50,8 @@ export function parseExport(text: string): ImportResult {
   const scheduled = Array.isArray(d.scheduled)
     ? (d.scheduled as Partial<Scheduled>[]).filter((x): x is Scheduled =>
         !!x && typeof x.id === "string" && typeof x.title === "string" && typeof x.planText === "string" &&
-        (x.date === null || (typeof x.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date))))
+        (x.date === null || (typeof x.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.date))) &&
+        (x.slot === undefined || x.slot === "am" || x.slot === "pm"))
     : [];
   return { ok: true, workouts, aliases, videos, hidden, known, scheduled, skipped: d.workouts.length - workouts.length };
 }

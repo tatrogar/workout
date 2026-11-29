@@ -1,7 +1,7 @@
 import { Button, Card, LinkButton, Title } from "../components/ui";
 import { useSettings } from "../store/settings";
 import { startFromText } from "./Paste";
-import { dayStatus, todayIso } from "../calendar/schedule";
+import { dayStatus, sortBySlot, todayIso } from "../calendar/schedule";
 import { exportDue, useData } from "../store/data";
 import { workoutMinutes } from "../export/markdown";
 import { localDate } from "../workout/session";
@@ -11,7 +11,8 @@ import { useNow } from "../timer/useNow";
 export function Start() {
   const { active, workouts, lastExportAt, scheduled } = useData();
   const today = todayIso();
-  const todays = scheduled.filter((s) => s.date === today);
+  const todays = sortBySlot(scheduled.filter((s) => s.date === today));
+  const nextUp = todays.find((s) => dayStatus(s, workouts, today) !== "done")?.id;
   const units = useSettings((s) => s.units);
   const now = useNow(!!active && !active.pending);
   const due = exportDue({ workouts, lastExportAt }, new Date());
@@ -26,13 +27,13 @@ export function Start() {
             const isActive = active?.scheduledId === s.id;
             return (
               <Card key={s.id} className={st === "done" ? "border-emerald-700" : "border-sky-600"}>
-                <p className="text-sm text-[var(--muted)]">Today</p>
+                <p className="text-sm text-[var(--muted)]">Today{s.slot ? ` · ${s.slot.toUpperCase()}` : ""}</p>
                 <p className="mb-3 text-xl font-semibold">{st === "done" ? "✓ " : ""}{s.title}</p>
                 {st === "done"
                   ? <p className="text-sm text-emerald-300">Done.</p>
                   : isActive
                     ? <LinkButton href="#/workout" variant="primary">Resume</LinkButton>
-                    : <Button variant="primary" className="w-full" aria-label={`Start ${s.title}`} onClick={() => startFromText(s.planText, units, s.id)}>Start</Button>}
+                    : <Button variant={s.id === nextUp ? "primary" : "secondary"} className="w-full" aria-label={`Start ${s.title}`} onClick={() => startFromText(s.planText, units, s.id)}>Start</Button>}
               </Card>
             );
           })}

@@ -549,3 +549,41 @@ test("Settings: week can start on Sunday; the calendar follows", async ({ page }
   await page.reload();
   await expect(page.getByTestId("calendar-heading")).toHaveText("Week of Sun Nov 1");
 });
+
+test("two sessions a day: AM and PM share a day without asking; same slot asks", async ({ page }) => {
+  await page.goto("#/calendar");
+  await day(page, "Mon Nov 9").click();
+  await page.getByRole("textbox", { name: "Plan to schedule" }).fill("# Mon PM · Easy run\n## Run\ncardio: 20 min\n# Mon AM · Upper\n## Bench\nstrength: 3x5 @ 135 lb\n# Tue · Legs\n## Squat\nstrength: 3x5");
+  await page.getByRole("button", { name: "Check plan" }).click();
+  await expect(page.getByTestId("schedule-preview")).toHaveText(/Mon Nov 9 — Mon PM · Easy run.*Mon Nov 9 — Mon AM · Upper.*Tue Nov 10 — Tue · Legs/);
+  await expect(page.getByRole("radiogroup")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save to calendar" }).click();
+  await day(page, "Mon Nov 9: Mon AM · Upper, Mon PM · Easy run").click();
+  await expect(page.getByTestId("scheduled-item")).toHaveText([/AMMon AM · Upper/, /PMMon PM · Easy run/]);
+
+  await page.getByRole("button", { name: "+ Paste a workout onto this day" }).click();
+  await page.getByRole("textbox", { name: "Plan to schedule" }).fill("# Mon PM · Bike\n## Bike\ncardio: 30 min");
+  await page.getByRole("button", { name: "Check plan" }).click();
+  await expect(page.getByRole("radiogroup", { name: "Mon Nov 9 PM already has a workout" })).toContainText('"Mon PM · Easy run"');
+  await page.getByRole("radio", { name: "Replace it" }).click();
+  await page.getByRole("button", { name: "Save to calendar" }).click();
+  await expect(page.getByTestId("scheduled-item")).toHaveText([/Mon AM · Upper/, /Mon PM · Bike/]);
+});
+
+test("home screen shows today's AM then PM; after AM is done, PM is next", async ({ page }) => {
+  await page.goto("#/calendar");
+  await day(page, "Sat Nov 7").click();
+  await page.getByRole("textbox", { name: "Plan to schedule" }).fill("# Sat PM · Mobility\n## Hips\nother: 10 min\n# Sat AM · Legs\n## Squat\nstrength: 1x5 @ 185 lb");
+  await page.getByRole("button", { name: "Check plan" }).click();
+  await page.getByRole("button", { name: "Save to calendar" }).click();
+  await page.goto("#/");
+  await expect(page.getByTestId("today")).toHaveText(/Today · AM.*Sat AM · Legs.*Today · PM.*Sat PM · Mobility/);
+  await page.getByRole("button", { name: "Start Sat AM · Legs" }).click();
+  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("checkbox", { name: "Set 1 done" }).click();
+  await page.getByRole("button", { name: "Finish" }).first().click();
+  await page.getByRole("button", { name: "Save workout" }).click();
+  await page.goto("#/");
+  await expect(page.getByTestId("today")).toContainText("✓ Sat AM · Legs");
+  await expect(page.getByRole("button", { name: "Start Sat PM · Mobility" })).toHaveClass(/bg-sky-600/);
+});
