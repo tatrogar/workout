@@ -1,6 +1,8 @@
 import { Button, Check, Stepper } from "../../components/ui";
 import { formatDuration } from "../../plan/tokens";
-import { countdownPhases, elapsedMs, newTimer, pause, resume, start, view } from "../../timer/engine";
+import { countdownPhases, newTimer, pause, resume, start, view, workElapsedMs } from "../../timer/engine";
+import { applyReady, useSettings } from "../../store/settings";
+import { fireCue } from "../../timer/cues";
 import { unlockAudio } from "../../timer/cues";
 import { setCardio } from "../../workout/session";
 import type { ExerciseProps } from "./shared";
@@ -11,9 +13,10 @@ import { TimerFace } from "./TimerFace";
 export function CardioView({ w, idx, now, timer, update, setTimer }: ExerciseProps) {
   const log = w.exercises[idx];
   const p = log.planned;
+  const settings = useSettings();
   if (p.kind !== "cardio") return null;
   const running = timer && timer.startedAt !== null && timer.pausedAt === null;
-  const elapsed = timer ? Math.floor(elapsedMs(timer, now) / 1000) : 0;
+  const elapsed = timer ? Math.floor(workElapsedMs(timer, now) / 1000) : 0;
   const v = timer ? view(timer, now) : null;
   const unit = p.distanceUnit ?? "mi";
   const face = !timer ? formatDuration(p.durationSec) : v && !v.done ? formatDuration(Math.ceil(v.remainingSec)) : `+${formatDuration(elapsed - p.durationSec)}`;
@@ -23,10 +26,16 @@ export function CardioView({ w, idx, now, timer, update, setTimer }: ExercisePro
         Planned {Math.round(p.durationSec / 60)} min{p.distance ? `, ${p.distance} ${unit}` : ""}
         {timer && v?.done ? " · past the planned time, still counting" : ""}
       </p>
+      {v?.phase?.label === "READY" && <div className="text-center text-2xl font-bold tracking-widest text-amber-300">GET READY</div>}
       <div className={`text-center font-mono font-bold tabular-nums ${v?.done ? "text-emerald-400" : ""}`} style={{ fontSize: "min(22vw, 7rem)" }} data-testid="timer">{face}</div>
       <div className="grid grid-cols-2 gap-2">
         {!timer && (
-          <Button variant="primary" className="col-span-2 text-xl" onClick={() => { unlockAudio(); setTimer(start(newTimer(countdownPhases(p.durationSec)), Date.now() - (log.durationSec ?? 0) * 1000)); }}>
+          <Button variant="primary" className="col-span-2 text-xl" onClick={() => {
+            unlockAudio();
+            // A fresh start gets the get-ready; continuing an earlier run picks up where it left off.
+            if (log.durationSec) setTimer(start(newTimer(countdownPhases(p.durationSec)), Date.now() - log.durationSec * 1000));
+            else { const phases = applyReady(countdownPhases(p.durationSec), settings); setTimer(start(newTimer(phases), Date.now())); fireCue(phases[0].label === "READY" ? "WARN" : "WORK", settings); }
+          }}>
             {log.durationSec ? "Continue" : "Start countdown"}
           </Button>
         )}
@@ -49,16 +58,18 @@ export function CardioView({ w, idx, now, timer, update, setTimer }: ExercisePro
 export function OtherView({ w, idx, now, timer, update, setTimer }: ExerciseProps) {
   const log = w.exercises[idx];
   const p = log.planned;
+  const settings = useSettings();
   if (p.kind !== "other") return null;
   const done = (log.durationSec ?? 0) >= p.durationSec;
-  const state = timer ?? newTimer(countdownPhases(p.durationSec));
+  const state = timer ?? newTimer(applyReady(countdownPhases(p.durationSec), settings));
   const v = view(state, now);
   return (
     <div className="space-y-4">
       {done && !timer
         ? <div className="py-6 text-center text-4xl font-bold text-emerald-400">Done</div>
-        : <TimerFace v={v} label="" />}
-      {!(done && !timer) && <TimerControls state={state} now={now} onChange={setTimer} doneLabel="Done ✓" />}
+        : <TimerFace v={v} label={v.phase?.label === "READY" ? undefined : ""} />}
+      {!(done && !timer) && <TimerControls state={state} now={now} onChange={setTimer} doneLabel={v.phase?.label === "READY" ? "Start now" : "Done ✓"}
+        onStart={() => fireCue(state.phases[0]?.label === "READY" ? "WARN" : "WORK", settings)} />}
       <div className="flex items-center justify-center gap-4">
         <Check checked={done} label="Done" onChange={() => { setTimer(null); update((x) => setCardio(x, idx, { durationSec: done ? 0 : p.durationSec })); }} />
         <label className="flex items-center gap-2">Minutes

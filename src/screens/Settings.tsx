@@ -92,7 +92,7 @@ export function Settings() {
         <h2 className="mb-1 font-semibold">Timers</h2>
         <Toggle label="Default rest after a set" hint="Used when the plan gives no rest for a strength exercise" checked={settings.defaultRestOn} onChange={(v) => settings.set({ defaultRestOn: v })} />
         {settings.defaultRestOn && <TimeRow label="Default rest" value={settings.defaultRestSec} step={15} min={15} onChange={(v) => settings.set({ defaultRestSec: v })} />}
-        <Toggle label="Get-ready countdown" hint="Before intervals and holds start" checked={settings.readyOn} onChange={(v) => settings.set({ readyOn: v })} />
+        <Toggle label="Get-ready countdown" hint="Before any timer you start: intervals, holds, circuits, warm-ups and cardio" checked={settings.readyOn} onChange={(v) => settings.set({ readyOn: v })} />
         {settings.readyOn && <TimeRow label="Get ready" value={settings.readySec} step={1} min={3} onChange={(v) => settings.set({ readySec: v })} />}
         <Toggle label="Switch-sides prep" hint="Between the two sides of a timed per-side move (e.g. side plank 20s/side)" checked={settings.switchOn} onChange={(v) => settings.set({ switchOn: v })} />
         {settings.switchOn && <TimeRow label="Switch sides" value={settings.switchSec} step={1} min={1} onChange={(v) => settings.set({ switchSec: v })} />}

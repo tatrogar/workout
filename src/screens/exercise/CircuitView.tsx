@@ -5,7 +5,7 @@ import { videoFor } from "../../videos/library";
 import { Stepper } from "../../components/ui";
 import { circuitPhases, completedPhases, newTimer, sideResults, view, type TimerState } from "../../timer/engine";
 import { fireCue } from "../../timer/cues";
-import { sideOptions, useSettings } from "../../store/settings";
+import { applyReady, sideOptions, useSettings } from "../../store/settings";
 import { recordSides, setRoundsAtLeast, setRoundsDone } from "../../workout/session";
 import type { ExerciseProps } from "./shared";
 import { TimerControls } from "./TimerControls";
@@ -17,7 +17,7 @@ export function CircuitView({ w, idx, now, timer, update, setTimer }: ExercisePr
   const settings = useSettings();
   const videos = useData((s) => s.videos);
   const aliases = useData((s) => s.aliases);
-  const state = timer ?? (p.kind === "circuit" ? newTimer(circuitPhases(p.rounds, p.moves, p.restSec, p.moveRestSec, sideOptions(settings))) : null);
+  const state = timer ?? (p.kind === "circuit" ? newTimer(applyReady(circuitPhases(p.rounds, p.moves, p.restSec, p.moveRestSec, sideOptions(settings)), settings)) : null);
   const last = p.kind === "circuit" ? p.moves.length - 1 : 0;
   // A per-side last move has two phases; the round ends with the second.
   const done = state ? completedPhases(state, now, "MOVE", (ph) => ph.moveIndex === last && ph.part !== 1) : 0;
@@ -59,7 +59,7 @@ export function CircuitView({ w, idx, now, timer, update, setTimer }: ExercisePr
   return (
     <div className="space-y-4">
       <div className="text-center">
-        <div className="text-3xl font-bold">{v.done ? "Circuit done" : v.phase?.label === "SWITCH" ? "Switch sides" : move ? move.name : v.phase?.label === "REST" ? "Rest" : ""}</div>
+        <div className="text-3xl font-bold">{v.done ? "Circuit done" : v.phase?.label === "SWITCH" ? "Switch sides" : v.phase?.label === "READY" ? "Get ready" : move ? move.name : v.phase?.label === "REST" ? "Rest" : ""}</div>
         {move && !v.done && (move.reps !== undefined || move.perSide) && (
           <div className="text-2xl text-[var(--muted)]">{move.reps !== undefined ? `${move.reps} reps` : `${move.sec}s`}{move.perSide ? " each side" : ""}{sideLabel}</div>
         )}
@@ -71,8 +71,8 @@ export function CircuitView({ w, idx, now, timer, update, setTimer }: ExercisePr
           <label className="flex items-center gap-2">R<Stepper label="Right reps" value={entry?.right ?? repSide.reps} step={1} onChange={(n) => setSide("R", n)} /></label>
         </div>
       )}
-      {!v.done && <TimerControls state={state} now={now} onChange={onChange} onStart={() => fireCue("WORK", settings)}
-        doneLabel={v.waiting ? "Done ✓" : v.phase?.label === "SWITCH" ? "Start next side" : "Skip"} waiting={v.waiting} />}
+      {!v.done && <TimerControls state={state} now={now} onChange={onChange} onStart={() => fireCue(state.phases[0]?.label === "READY" ? "WARN" : "WORK", settings)}
+        doneLabel={v.waiting ? "Done ✓" : v.phase?.label === "SWITCH" ? "Start next side" : v.phase?.label === "READY" ? "Start now" : "Skip"} waiting={v.waiting} />}
       <ol className="space-y-1 text-[var(--muted)]">
         {p.moves.map((m, i) => (
           <li key={i} className={move === m ? "font-semibold text-[var(--text)]" : ""}>

@@ -53,7 +53,8 @@ Rules:
 
 Plan with these in mind:
 - **Strength:** I check off each set. A rest timer starts after each set: the plan's `rest`, or my default (90s) if there isn't one. Per-side sets have a Left and a Right checkbox; rest starts after both.
-- **Intervals and holds:** start with a 5-second get-ready, then run hands-free with a chime, vibration and spoken cue at each change. There is no rest after the last round.
+- **Every timer starts with a 5-second get-ready** (intervals, holds, circuits, warm-ups, cardio), so don't add your own "get ready" or "setup" steps.
+- **Intervals and holds:** run hands-free with a chime, vibration and spoken cue at each change. There is no rest after the last round.
 - **Circuits:** timed moves run on their own; rep moves wait for me to tap Done. `rest ... between moves` comes after every move except the last one in a round; `rest ... between rounds` comes between rounds only.
 - **Timed per-side moves** (`20s/side`) run first side, a 5-second switch, then the other side, with no taps.
 - **`other:`** counts down and checks itself off at zero. **`cardio:`** counts down from the planned time and keeps counting if I go longer.

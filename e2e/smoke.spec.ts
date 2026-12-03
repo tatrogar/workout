@@ -138,7 +138,7 @@ test("a warm-up counts down and checks itself off; cardio keeps counting past ze
 
   await page.getByRole("button", { name: "Next ›" }).click();
   await page.getByRole("button", { name: "Start countdown" }).click();
-  await page.clock.runFor(150_000);
+  await page.clock.runFor(155_000); // 5s get-ready + 150s of cardio
   await expect(page.getByTestId("timer")).toHaveText(/^\+(2\d|3\d)s$/);
   await page.getByRole("button", { name: "Next ›" }).click();
   await page.getByRole("button", { name: "‹ Prev" }).click();
@@ -586,4 +586,44 @@ test("home screen shows today's AM then PM; after AM is done, PM is next", async
   await page.goto("#/");
   await expect(page.getByTestId("today")).toContainText("✓ Sat AM · Legs");
   await expect(page.getByRole("button", { name: "Start Sat PM · Mobility" })).toHaveClass(/bg-sky-600/);
+});
+
+test("anything timed starts with a 5-second get-ready, and it isn't logged", async ({ page }) => {
+  await pastePlan(page, "## Warm-up\nother: 1 min\n## Core\ncircuit: 1 round\n- Plank 20s\n## Run\ncardio: 1 min");
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Start session" }).click();
+
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText("GET READY", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("timer")).toHaveText(/^[1-5]s$/);
+  await page.clock.runFor(6_000);
+  await expect(page.getByText("GET READY", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("timer")).toHaveText(/^(5\ds|1:00)$/);
+  await page.clock.runFor(60_000);
+  await expect(page.getByRole("checkbox", { name: "Done" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("textbox", { name: "Actual minutes" })).toHaveValue("1");
+
+  await page.getByRole("button", { name: "Next ›" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText("Get ready", { exact: true })).toBeVisible();
+  await expect(page.getByText(/next: Plank/)).toBeVisible();
+  await page.getByRole("button", { name: "Start now" }).click();
+  await expect(page.getByText("Plank", { exact: true }).first()).toBeVisible();
+  await page.clock.runFor(21_000);
+  await expect(page.getByText("Circuit done")).toBeVisible();
+
+  await page.getByRole("button", { name: "Next ›" }).click();
+  await page.getByRole("button", { name: "Start countdown" }).click();
+  await expect(page.getByText("GET READY", { exact: true })).toBeVisible();
+});
+
+test("get-ready can be switched off in Settings", async ({ page }) => {
+  await page.goto("#/settings");
+  await page.getByLabel("Get-ready countdown").uncheck();
+  await pastePlan(page, "## Warm-up\nother: 1 min");
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await page.getByRole("button", { name: "Start session" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText("GET READY", { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId("timer")).toHaveText(/^(5\ds|1:00)$/);
 });

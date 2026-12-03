@@ -23,7 +23,7 @@ export function QuickTimer() {
   useWakeLock(live);
 
   const ready = (p: ReturnType<typeof intervalPhases>) => (settings.readyOn && settings.readySec > 0 ? withReady(p, settings.readySec) : p);
-  const fresh = (): TimerState => newTimer(mode === "intervals" ? ready(intervalPhases(Math.max(1, rounds), Math.max(1, work), Math.max(0, rest))) : countdownPhases(Math.max(1, Math.round(minutes * 60))));
+  const fresh = (): TimerState => newTimer(mode === "intervals" ? ready(intervalPhases(Math.max(1, rounds), Math.max(1, work), Math.max(0, rest))) : ready(countdownPhases(Math.max(1, Math.round(minutes * 60)))));
   const shown = state ?? fresh();
   const v = view(shown, now);
 
@@ -56,10 +56,10 @@ export function QuickTimer() {
           <p className="mt-3 text-sm text-[var(--muted)]">Nothing here is saved to your log.</p>
         </Card>
       )}
-      <TimerFace v={v} label={mode === "countdown" ? "" : undefined} sub={mode === "intervals" && v.phase ? `Round ${v.phase.round} of ${rounds}` : undefined} />
+      <TimerFace v={v} label={mode === "countdown" && v.phase?.label !== "READY" ? "" : undefined} sub={mode === "intervals" && v.phase ? `Round ${v.phase.round} of ${rounds}` : undefined} />
       {v.done
         ? <Button variant="primary" className="w-full" onClick={() => setState(null)}>Reset</Button>
-        : <TimerControls state={shown} now={now} onChange={setState} onStart={() => fireCue(mode === "intervals" && settings.readyOn && settings.readySec > 0 ? "WARN" : "WORK", settings)} />}
+        : <TimerControls state={shown} now={now} onChange={setState} onStart={() => fireCue(settings.readyOn && settings.readySec > 0 ? "WARN" : "WORK", settings)} />}
       {live && !v.done && <Button variant="ghost" className="w-full" onClick={() => setState(null)}>Stop and reset</Button>}
     </div>
   );

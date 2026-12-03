@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Side, Units } from "../plan/types";
+import { withReady, type Phase } from "../timer/engine";
 
 export type Settings = {
   units: Units;
@@ -47,4 +48,9 @@ export const useSettings = create<SettingsState>()(
 /** Side options for the timer engine, from settings. */
 export function sideOptions(s: Pick<Settings, "switchOn" | "switchSec" | "firstSide">): { first: Side; switchSec: number } {
   return { first: s.firstSide, switchSec: s.switchOn ? Math.max(0, s.switchSec) : 0 };
+}
+
+/** Put the get-ready countdown in front of a timer's phases, if it's switched on. */
+export function applyReady(phases: Phase[], s: Pick<Settings, "readyOn" | "readySec">): Phase[] {
+  return s.readyOn && s.readySec > 0 ? withReady(phases, s.readySec) : phases;
 }

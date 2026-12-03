@@ -24,6 +24,7 @@ other: 10 min                           (warm-up, mobility, stretching, sport, c
 Rules:
 - Every exercise is "## Name" followed by exactly one type line. Nothing else is understood.
 - Durations: 45s, 2 min, or 1:30.
+- The app adds a 5-second get-ready before every timer, so don't write separate \"get ready\" steps.
 - Anything done on each side gets /side (side planks, lunges, single-leg work). Never write left and right as two separate exercises.
 - A warm-up with several parts is a circuit with 1 round, or an "other:" line with the details in a note.
 - Use one weight unit (lb or kg) for the whole plan.

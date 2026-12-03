@@ -182,3 +182,13 @@ export function sideResults(s: TimerState, now: number): SideResult[] {
     .filter((p) => p.side !== undefined && (p.label === "HOLD" || p.label === "MOVE"))
     .map((p) => ({ round: p.round, ...(p.moveIndex !== undefined ? { moveIndex: p.moveIndex } : {}), side: p.side!, value: Math.round(p.sec) }));
 }
+
+/** Seconds the get-ready actually lasted (less if it was skipped early). 0 if there is none. */
+export function readySeconds(s: TimerState): number {
+  return s.phases[0]?.label === "READY" ? s.phases[0].sec : 0;
+}
+
+/** Time spent on the work itself: elapsed time minus the get-ready. */
+export function workElapsedMs(s: TimerState, now: number): number {
+  return Math.max(0, elapsedMs(s, now) - readySeconds(s) * 1000);
+}

@@ -1,5 +1,5 @@
 import type { Exercise, Plan, Seconds } from "../plan/types";
-import { elapsedMs, isStopwatch, view, type TimerState } from "../timer/engine";
+import { isStopwatch, view, workElapsedMs, type TimerState } from "../timer/engine";
 import type { ExerciseLog, ExerciseStatus, LoggedSet, Workout } from "./types";
 import type { SideResult } from "../timer/engine";
 
@@ -154,7 +154,7 @@ function durationTimer(w: Workout) {
 export function settleTimer(w: Workout, now: number): Workout {
   const d = durationTimer(w);
   if (!d) return w;
-  const secs = Math.round(elapsedMs(d.t.state, now) / 1000);
+  const secs = Math.round(workElapsedMs(d.t.state, now) / 1000);
   return setTimer(setCardio(w, d.t.exerciseIndex, { durationSec: secs }), undefined);
 }
 
